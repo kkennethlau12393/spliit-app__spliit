@@ -4,10 +4,9 @@ import {
   ActivityItem,
 } from '@/app/groups/[groupId]/activity/activity-item'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getWeekStartsOn, isSameWeek } from '@/lib/date-groups'
 import { trpc } from '@/trpc/client'
 import dayjs, { type Dayjs } from 'dayjs'
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import { forwardRef, useEffect } from 'react'
 import { useInView } from 'react-intersection-observer'
 import { useCurrentGroup } from '../current-group-context'
@@ -26,14 +25,14 @@ const DATE_GROUPS = {
   OLDER: 'older',
 }
 
-function getDateGroup(date: Dayjs, today: Dayjs, weekStartsOn: number) {
+function getDateGroup(date: Dayjs, today: Dayjs) {
   if (today.isSame(date, 'day')) {
     return DATE_GROUPS.TODAY
   } else if (today.subtract(1, 'day').isSame(date, 'day')) {
     return DATE_GROUPS.YESTERDAY
-  } else if (isSameWeek(today, date, weekStartsOn)) {
+  } else if (today.isSame(date, 'week')) {
     return DATE_GROUPS.EARLIER_THIS_WEEK
-  } else if (isSameWeek(today.subtract(1, 'week'), date, weekStartsOn)) {
+  } else if (today.subtract(1, 'week').isSame(date, 'week')) {
     return DATE_GROUPS.LAST_WEEK
   } else if (today.isSame(date, 'month')) {
     return DATE_GROUPS.EARLIER_THIS_MONTH
@@ -48,18 +47,11 @@ function getDateGroup(date: Dayjs, today: Dayjs, weekStartsOn: number) {
   }
 }
 
-function getGroupedActivitiesByDate(
-  activities: Activity[],
-  weekStartsOn: number,
-) {
+function getGroupedActivitiesByDate(activities: Activity[]) {
   const today = dayjs()
   return activities.reduce(
     (result, activity) => {
-      const activityGroup = getDateGroup(
-        dayjs(activity.time),
-        today,
-        weekStartsOn,
-      )
+      const activityGroup = getDateGroup(dayjs(activity.time), today)
       result[activityGroup] = result[activityGroup] ?? []
       result[activityGroup].push(activity)
       return result
@@ -93,8 +85,6 @@ ActivitiesLoading.displayName = 'ActivitiesLoading'
 
 export function ActivityList() {
   const t = useTranslations('Activity')
-  const locale = useLocale()
-  const weekStartsOn = getWeekStartsOn(locale)
   const { group, groupId } = useCurrentGroup()
 
   const {
@@ -116,10 +106,7 @@ export function ActivityList() {
 
   if (isLoading || !activities || !group) return <ActivitiesLoading />
 
-  const groupedActivitiesByDate = getGroupedActivitiesByDate(
-    activities,
-    weekStartsOn,
-  )
+  const groupedActivitiesByDate = getGroupedActivitiesByDate(activities)
 
   return activities.length > 0 ? (
     <>
