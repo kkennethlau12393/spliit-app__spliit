@@ -4,11 +4,10 @@ import { getGroupExpensesAction } from '@/app/groups/[groupId]/expenses/expense-
 import { Button } from '@/components/ui/button'
 import { SearchBar } from '@/components/ui/search-bar'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getWeekStartsOn, isSameWeek } from '@/lib/date-groups'
 import { getCurrencyFromGroup } from '@/lib/utils'
 import { trpc } from '@/trpc/client'
 import dayjs, { type Dayjs } from 'dayjs'
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { forwardRef, useEffect, useMemo, useState } from 'react'
 import { useInView } from 'react-intersection-observer'
@@ -31,10 +30,10 @@ const EXPENSE_GROUPS = {
   OLDER: 'older',
 }
 
-function getExpenseGroup(date: Dayjs, today: Dayjs, weekStartsOn: number) {
+function getExpenseGroup(date: Dayjs, today: Dayjs) {
   if (today.isBefore(date)) {
     return EXPENSE_GROUPS.UPCOMING
-  } else if (isSameWeek(today, date, weekStartsOn)) {
+  } else if (today.isSame(date, 'week')) {
     return EXPENSE_GROUPS.THIS_WEEK
   } else if (today.isSame(date, 'month')) {
     return EXPENSE_GROUPS.EARLIER_THIS_MONTH
@@ -49,17 +48,10 @@ function getExpenseGroup(date: Dayjs, today: Dayjs, weekStartsOn: number) {
   }
 }
 
-function getGroupedExpensesByDate(
-  expenses: ExpensesType,
-  weekStartsOn: number,
-) {
+function getGroupedExpensesByDate(expenses: ExpensesType) {
   const today = dayjs()
   return expenses.reduce((result: { [key: string]: ExpensesType }, expense) => {
-    const expenseGroup = getExpenseGroup(
-      dayjs(expense.expenseDate),
-      today,
-      weekStartsOn,
-    )
+    const expenseGroup = getExpenseGroup(dayjs(expense.expenseDate), today)
     result[expenseGroup] = result[expenseGroup] ?? []
     result[expenseGroup].push(expense)
     return result
@@ -122,8 +114,6 @@ const ExpenseListForSearch = ({
   }, [utils])
 
   const t = useTranslations('Expenses')
-  const locale = useLocale()
-  const weekStartsOn = getWeekStartsOn(locale)
   const { ref: loadingRef, inView } = useInView()
 
   const {
@@ -144,8 +134,8 @@ const ExpenseListForSearch = ({
   }, [fetchNextPage, hasMore, inView, isLoading])
 
   const groupedExpensesByDate = useMemo(
-    () => (expenses ? getGroupedExpensesByDate(expenses, weekStartsOn) : {}),
-    [expenses, weekStartsOn],
+    () => (expenses ? getGroupedExpensesByDate(expenses) : {}),
+    [expenses],
   )
 
   if (isLoading) return <ExpensesLoading />
